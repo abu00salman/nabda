@@ -1,6 +1,7 @@
 package com.playnabda.app
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
@@ -24,6 +25,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import com.playnabda.app.databinding.ActivityMainBinding
+import java.io.ByteArrayInputStream
 
 /**
  * The entire native shell. One Activity, one WebView, pointed at the real deployed
@@ -57,6 +59,10 @@ class MainActivity : AppCompatActivity() {
     private val baseHost: String? by lazy { Uri.parse(BuildConfig.BASE_URL).host }
 
     private var pageReady = false
+
+    // WebView calls onPageFinished even after a failed load, so the failure has to be
+    // remembered or the error screen would be hidden the moment it appears.
+    private var mainFrameFailed = false
 
     private val backCallback =
         object : OnBackPressedCallback(true) {
@@ -166,10 +172,31 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
 
+                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                    mainFrameFailed = false
+                }
+
+                // The website's AdSense tag is for browsers. Ads inside an app need the
+                // Google Mobile Ads SDK, which this app does not include, so the tag is
+                // answered with an empty script here and no ad request is ever made.
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    val host = request.url.host ?: return null
+                    val isAdHost = AD_HOSTS.any { host == it || host.endsWith(".$it") }
+                    if (!isAdHost) return null
+                    return WebResourceResponse(
+                        "application/javascript",
+                        "utf-8",
+                        200,
+                        "OK",
+                        mapOf("Access-Control-Allow-Origin" to "*"),
+                        ByteArrayInputStream(ByteArray(0)),
+                    )
+                }
+
                 override fun onPageFinished(view: WebView, url: String?) {
                     pageReady = true
                     binding.loadingSpinner.visibility = View.GONE
-                    binding.errorOverlay.visibility = View.GONE
+                    if (!mainFrameFailed) binding.errorOverlay.visibility = View.GONE
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -222,6 +249,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- Errors ----------
 
     private fun showErrorOverlay(isHttp: Boolean) {
+        mainFrameFailed = true
         binding.loadingSpinner.visibility = View.GONE
         binding.errorTitle.text = getString(if (isHttp) R.string.http_error_title else R.string.error_title)
         binding.errorBody.text = getString(if (isHttp) R.string.http_error_body else R.string.error_body)
@@ -240,5 +268,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "PlayNabda"
+        private val AD_HOSTS = listOf("googlesyndication.com", "doubleclick.net")
     }
 }

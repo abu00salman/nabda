@@ -30,6 +30,7 @@
 <meta name="apple-mobile-web-app-title" content="نبضة">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
@@ -142,12 +143,18 @@
   .center .hint{font-size:14px;line-height:1.6;max-width:66%;opacity:.9;color:var(--muted)}
   .countdown{font-size:62px;font-weight:800;color:var(--accent);text-shadow:0 0 30px rgba(var(--accent-rgb),.5);animation:cdPop .55s cubic-bezier(.2,.8,.2,1)}
   @keyframes cdPop{0%{opacity:0;transform:scale(.4)}40%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
-  .popfeed{font-size:30px;font-weight:800;opacity:0;line-height:1.15;text-align:center}
+  .popfeed{position:absolute;top:17%;left:0;right:0;pointer-events:none;font-size:30px;font-weight:800;opacity:0;line-height:1.15;text-align:center}
   .popfeed .pts{font-size:34px;display:block}
   .popfeed.show{animation:popfeed .62s ease forwards}
   .popfeed.perfect{color:var(--accent-core);text-shadow:0 0 22px rgba(var(--accent-rgb),.8)}
   .popfeed.great{color:var(--accent);text-shadow:0 0 16px rgba(var(--accent-rgb),.5)}
   .popfeed.good{color:#9FC4FF;text-shadow:0 0 12px rgba(var(--good-rgb),.4)}
+  /* الوضع النهاري: ألوان النص الفاتحة لا تُقرأ على خلفية فاتحة */
+  [data-mode="light"] .popfeed{text-shadow:none}
+  [data-mode="light"] .popfeed.perfect{color:#4B2FC9}
+  [data-mode="light"] .popfeed.great{color:#0B6E99}
+  [data-mode="light"] .popfeed.good{color:#2F5FB3}
+  [data-mode="light"] .popfeed.miss{color:#C2183F}
   .popfeed.msg{font-size:21px;white-space:nowrap}
   .popfeed.miss{color:#FF93AE;text-shadow:0 0 12px rgba(var(--danger-rgb),.4)}
   @keyframes popfeed{0%{opacity:0;transform:scale(.6) translateY(6px)}30%{opacity:1;transform:scale(1.08) translateY(0)}100%{opacity:0;transform:scale(1) translateY(-10px)}}
@@ -211,7 +218,7 @@
   .btn-row .btn{margin-top:10px}
 
   /* ═══ الصفحة الرئيسية ═══ */
-  .home-sheet{max-width:440px;margin:auto;padding:22px 20px}
+  .home-sheet{max-width:440px;margin:auto;border-radius:var(--radius-card);padding:22px 20px}
   .home-top{text-align:center}
   .home-top .sub{color:var(--muted);font-size:15px;margin-top:10px}
   .quick-row{display:flex;justify-content:center;gap:10px;margin-top:18px}
@@ -452,8 +459,14 @@
 /* ═══════════════════════════════════════════════════════════════
    إعدادات النسخة وسجل التغييرات
    ═══════════════════════════════════════════════════════════════ */
-const APP_VERSION = '2.1.2';
+const APP_VERSION = '2.1.3';
 const CHANGELOG = {
+  '2.1.3': [
+    'الجولة تتوقف تلقائيًا عند فتح الإعدادات أو المتصدرين أو الشرح، وعند مغادرة اللعبة أثناء العدّ',
+    'إيقاف «الصوت والاهتزاز» يوقف الاهتزاز أيضًا',
+    'إصلاح رفض إرسال أفضل نتيجة عند اختيار الاسم لاحقًا',
+    'كلمات «مثالي» و«رائع» أصبحت واضحة في الوضع النهاري',
+  ],
   '2.1.2': [
     'صعوبة أعلى: الكرة تزداد سرعة أسرع، والمنطقة المضيئة تضيق أسرع، ويرتفع المستوى كل ٧ إصابات',
   ],
@@ -575,7 +588,7 @@ const AudioManager = (() => {
   let enabled = store.get('nabda_sound') !== '0';
   function init(){ if (ctxA) return; try { ctxA = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
   function tone(freq, dur=.08, type='sine', vol=.15){
-    if (!enabled || !ctxA) return; if (ctxA.state === 'suspended') ctxA.resume();
+    if (!enabled || !ctxA) return; if (ctxA.state !== 'running') ctxA.resume();
     const o = ctxA.createOscillator(), g = ctxA.createGain();
     o.type = type; o.frequency.value = freq;
     g.gain.setValueAtTime(vol, ctxA.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctxA.currentTime + dur);
@@ -594,7 +607,8 @@ const AudioManager = (() => {
   };
 })();
 const HapticManager = {
-  buzz(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} },
+  // المفتاح في الإعدادات اسمه «الصوت والاهتزاز»، فيشمل الاثنين
+  buzz(p){ if (!AudioManager.isEnabled()) return; try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} },
 };
 
 /* ───────── أدوات رياضية ───────── */
@@ -787,7 +801,7 @@ function runCountdown(cb){
     setTimeout(() => el.remove(), GAME_CONFIG.countdownStepMs - 20);
     i++;
     if (i < steps.length) setTimeout(showStep, GAME_CONFIG.countdownStepMs);
-    else setTimeout(() => { S.countingDown = false; ui.hint.textContent = HINT_PLAY; cb && cb(); }, GAME_CONFIG.countdownStepMs);
+    else setTimeout(() => { S.countingDown = false; ui.hint.textContent = HINT_PLAY; if (document.hidden) pause(); cb && cb(); }, GAME_CONFIG.countdownStepMs);
   };
   showStep();
 }
@@ -800,7 +814,7 @@ function startTutorial(){
   S.running = true; S.last = 0;
 }
 function tutorialHit(){
-  S.tutorial = false; store.set('nabda_tutorial_done', '1');
+  S.tutorial = false; S.running = false; store.set('nabda_tutorial_done', '1');
   ui.hint.textContent = 'ممتاز!';
   setTimeout(() => runRealStart(), 850);
 }
@@ -853,8 +867,12 @@ ui.shareBtn.addEventListener('click', async () => {
 });
 window.addEventListener('keydown', e => {
   if (e.target === ui.nickInput) return;
-  const anyOverlay = [...document.querySelectorAll('.overlay.show')].length;
+  const open = [...document.querySelectorAll('.overlay.show')], anyOverlay = open.length;
   if (e.code === 'Space' || e.code === 'Enter') {
+    // زر محدد بلوحة المفاتيح داخل نافذة: اتركه يعمل عمله الطبيعي
+    if (anyOverlay && e.target.closest && e.target.closest('.overlay button, .overlay a')) return;
+    // نافذة أخرى (إعدادات، متصدرون، شرح…) فوق شاشة البداية أو النهاية: لا تبدأ جولة من خلفها
+    if (open.some(o => o !== ui.startOverlay && o !== ui.endOverlay && o !== ui.pauseOverlay)) return;
     if (ui.startOverlay.classList.contains('show') || ui.endOverlay.classList.contains('show')) { e.preventDefault(); return start(); }
     if (S.paused) { e.preventDefault(); return resume(); }
     if (!anyOverlay) { e.preventDefault(); if (!e.repeat) handlePress(); }
@@ -927,7 +945,7 @@ function loop(ts){
   if (!S.last) S.last = ts;
   let dt = Math.min((ts - S.last)/1000, .05); S.last = ts;
   S.breathe += dt*4; if (S.flash > 0) S.flash = Math.max(0, S.flash - dt*3);
-  if (S.running && !S.paused && !S.over && !S.countingDown) {
+  if (S.running && !S.paused && !S.over && !S.countingDown && !document.querySelector('.overlay.show')) {
     const prev = S.angle; S.angle = norm(S.angle + S.dir*S.speed*dt);
     S.trail.push(prev); if (S.trail.length > 9) S.trail.shift();
     // تجاوز الكرة الهدف دون ضغط: لا خسارة قلب ولا كسر للسلسلة، ينتقل الهدف بصمت
@@ -1018,7 +1036,7 @@ async function openBoard(){
   try {
     const rows = await fetchTop();
     ui.boardList.innerHTML = rows.length ? rows.map((r,i) =>
-      `<li class="${r.id===deviceId?'me':''}"><span class="rank">${i+1}</span><span class="nick">${esc(r.nick||'لاعب')}<small>م${r.level||1}</small></span><span class="sc">${r.score}</span></li>`).join('')
+      `<li class="${nick && String(r.nick).toLowerCase()===nick.toLowerCase()?'me':''}"><span class="rank">${i+1}</span><span class="nick">${esc(r.nick||'لاعب')}<small>م${r.level||1}</small></span><span class="sc">${r.score}</span></li>`).join('')
       : '<li><span class="rank">—</span><span class="nick">لا نتائج بعد، كن الأول!</span><span class="sc"></span></li>';
     if (best > 0 && nick) { const rk = await myRank(best); if (rk) ui.boardMe.textContent = `${nick} — ترتيبك #${rk} بأفضل نتيجة ${best}`; }
   } catch(e) { ui.boardList.innerHTML = '<li><span class="rank">!</span><span class="nick">تعذّر تحميل اللوحة، تحقق من الاتصال</span><span class="sc"></span></li>'; }
@@ -1040,8 +1058,10 @@ ui.nickSave.addEventListener('click', async () => {
   }
   nick = v; store.set('nabda_nick', nick); ui.nickOverlay.classList.remove('show');
   let sent = null;
-  if (pendingScore) { const p = pendingScore; pendingScore = null; sent = await submitScore(Math.max(p.score, best), Math.max(p.level, 1), p.streak); }
-  else if (best > 0) { let m = { level:1, streak:0 }; try { m = JSON.parse(store.get('nabda_best_meta')) || m; } catch(e){} sent = await submitScore(best, Math.max(m.level, 1), m.streak); }
+  let m = { level:1, streak:0 }; try { m = JSON.parse(store.get('nabda_best_meta')) || m; } catch(e){}
+  // أفضل نتيجة تُرسل مع مستواها هي، لا مستوى الجولة الأخيرة، وإلا رفضها الخادم
+  if (pendingScore) { const p = pendingScore; pendingScore = null; sent = best > p.score ? await submitScore(best, Math.max(m.level, 1), m.streak) : await submitScore(p.score, Math.max(p.level, 1), p.streak); }
+  else if (best > 0) sent = await submitScore(best, Math.max(m.level, 1), m.streak);
   if (ui.boardOverlay.classList.contains('show')) { const keep = ui.boardMe.textContent; await openBoard(); if (sent !== null) ui.boardMe.textContent = keep; }
 });
 ui.nickInput.addEventListener('keydown', e => { if (e.key === 'Enter') ui.nickSave.click(); });
@@ -1075,8 +1095,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     });
     setInterval(() => reg.update().catch(()=>{}), 60*60*1000);
   }).catch(()=>{});
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) return; reloading = true; location.reload(); });
+  // أول زيارة لا يسبقها عامل خدمة: لا نُعد تحميل الصفحة فيها حتى لا تنقطع الجولة الأولى
+  let firstVisit = !navigator.serviceWorker.controller, reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (firstVisit) { firstVisit = false; return; } if (reloading) return; reloading = true; location.reload(); });
 }
 
 /* ───────── البداية ───────── */
