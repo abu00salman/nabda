@@ -92,10 +92,8 @@ What's actually native, and why each exists:
 | Native error screen | Only for a failure *before* the page ever loaded — e.g. no network on first-ever launch; nothing in `index.html` renders its own offline screen |
 | App icon | Redrawn from `icon.svg` as Android adaptive-icon vector drawables (`ic_launcher_foreground.xml`/`ic_launcher_background.xml`) — same ring/arc/dot mark, scaled to fit the adaptive-icon safe zone so OEM launcher masks (circle, squircle, rounded square) don't clip it |
 
-There is **no `@JavascriptInterface` bridge** (contrast with a game that needs one for
-file import, blob downloads, etc.) — Nabda's page never needs to call into native
-code. The only native↔web communication is the one-way Back-button state read
-described above, which changes nothing about how the page behaves on its own.
+The page calls native code for one thing: `NabdaAndroid.setLightMode(boolean)`, which
+keeps the system bar icons readable in light mode.
 
 ## Signing
 
