@@ -8,6 +8,9 @@ on:
   push:
     branches: [main]
     paths: ["android-app/**", ".github/workflows/android-build.yml"]
+  # Pull requests only check that the app compiles; nothing is published.
+  pull_request:
+    paths: ["android-app/**", ".github/workflows/android-build.yml"]
   workflow_dispatch: {}
 
 permissions:
@@ -42,6 +45,11 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
 
+      # The Play Store takes an app bundle. Without keystore.properties this one is
+      # debug-signed, so it only proves the release build works.
+      - name: Check the release bundle builds
+        run: ./gradlew bundleRelease --no-daemon
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -55,6 +63,7 @@ jobs:
       # object on its own orphan branch, downloadable with nothing but `git fetch`
       # against github.com, which is reachable everywhere upload-artifact isn't.
       - name: Publish APK to the apk-builds branch
+        if: github.event_name != 'pull_request'
         working-directory: .
         run: |
           git config user.name "github-actions[bot]"

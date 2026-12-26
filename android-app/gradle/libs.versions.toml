@@ -2,7 +2,7 @@
 # Pinned to versions confirmed stable at the time this project was written. Android
 # Studio may offer to upgrade AGP/Gradle/Kotlin when you open the project — that's
 # normal and safe to accept; these are a known-good floor, not a ceiling.
-agp = "8.7.2"
+agp = "8.11.1"
 kotlin = "2.0.21"
 coreKtx = "1.15.0"
 splashscreen = "1.0.1"

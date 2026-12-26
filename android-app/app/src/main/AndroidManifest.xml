@@ -25,7 +25,7 @@
         android:usesCleartextTraffic="false"
         android:supportsRtl="true"
         android:extractNativeLibs="false"
-        tools:targetApi="35">
+        tools:targetApi="36">
 
         <activity
             android:name=".MainActivity"

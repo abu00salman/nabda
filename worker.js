@@ -29,8 +29,9 @@ export default {
     const board = async () => (await env.BOARD.get('board', 'json')) || [];
 
     if (req.method === 'GET' && url.pathname === '/top') {
+      // لا نُرجع id: من يعرفه يستطيع تعديل اسم صاحبه أو نتيجته
       const b = await board();
-      return json(b.slice(0, TOP).map(({ id, nick, score, level }) => ({ id, nick, score, level })));
+      return json(b.slice(0, TOP).map(({ nick, score, level }) => ({ nick, score, level })));
     }
 
     if (req.method === 'GET' && url.pathname === '/check') {
@@ -59,7 +60,6 @@ export default {
       const ip = req.headers.get('CF-Connecting-IP') || 'x';
       const last = parseInt(await env.BOARD.get('rl:' + ip) || '0', 10);
       if (Date.now() - last < 3000) return json({ error: 'slow down' }, 429);
-      await env.BOARD.put('rl:' + ip, String(Date.now()), { expirationTtl: 60 });
 
       // منطقية النتيجة مقابل المستوى (نبضة 2.0): كل مستوى ≈ 9 إصابات، والإصابة القصوى 100 نقطة × مضاعف سلسلة حتى x2
       const lvl = Math.max(1, Math.min(200, parseInt(level) || 1));
@@ -70,6 +70,9 @@ export default {
       // منع تكرار الاسم المستعار (بدون تمييز حالة الأحرف) لأي جهاز آخر
       const taken = b.some(x => x.id !== id && x.nick.toLowerCase() === nick.toLowerCase());
       if (taken) return json({ error: 'nick taken' }, 409);
+      // لا تحسّن ولا تغيير في الاسم: لا حاجة للكتابة (يوفّر حصة الكتابة اليومية في KV)
+      if (i >= 0 && b[i].score >= score && b[i].nick === nick) return json({ ok: true, rank: i + 1, total: b.length });
+      await env.BOARD.put('rl:' + ip, String(Date.now()), { expirationTtl: 60 });
       const entry = { id, nick, score, level: lvl, streak: Math.max(0, Math.min(5000, parseInt(streak) || 0)), t: Date.now() };
       if (i >= 0) {
         if (b[i].score >= score) { b[i].nick = nick; }      // اسم جديد فقط، النتيجة لم تتحسن
