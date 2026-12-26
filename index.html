@@ -268,6 +268,9 @@
   .whatsnew li{padding:10px 14px;border-radius:12px;background:var(--panel-a);font-size:15px}
   .whatsnew li::before{content:'•';color:var(--accent);margin-left:8px}
 
+  /* الوضع النهاري: لون الشكل كنص يحتاج درجة أغمق ليُقرأ على الأبيض */
+  [data-mode="light"] :is(.big-score,.best-line b,.best-badge,.board .sc,.stat-chip.combo .value,.countdown,.milestone){color:color-mix(in srgb,var(--accent) 40%,#14204F);text-shadow:none}
+
   @media (min-width:700px){.app{padding-top:28px}}
   @media (prefers-reduced-motion:reduce){.stage.shake,.value.pop,.sheet,.popfeed.show,.milestone.show,.countdown,.pulse-line path{animation:none}}
 </style>
@@ -459,8 +462,11 @@
 /* ═══════════════════════════════════════════════════════════════
    إعدادات النسخة وسجل التغييرات
    ═══════════════════════════════════════════════════════════════ */
-const APP_VERSION = '2.1.3';
+const APP_VERSION = '2.1.4';
 const CHANGELOG = {
+  '2.1.4': [
+    'الوضع النهاري: أرقام النتيجة والسلسلة أوضح',
+  ],
   '2.1.3': [
     'الجولة تتوقف تلقائيًا عند فتح الإعدادات أو المتصدرين أو الشرح، وعند مغادرة اللعبة أثناء العدّ',
     'إيقاف «الصوت والاهتزاز» يوقف الاهتزاز أيضًا',
@@ -546,6 +552,8 @@ function applyMode(mode){
   document.querySelector('meta[name=theme-color]').setAttribute('content', MODE_BG[mode] || MODE_BG.dark);
   ui.modeDarkBtn.classList.toggle('active', mode === 'dark');
   ui.modeLightBtn.classList.toggle('active', mode === 'light');
+  // تطبيق أندرويد: لون أيقونات شريط الحالة يتبع الوضع
+  try { window.NabdaAndroid && window.NabdaAndroid.setLightMode(mode === 'light'); } catch(e){}
   readColors();
 }
 function applyTheme(id){

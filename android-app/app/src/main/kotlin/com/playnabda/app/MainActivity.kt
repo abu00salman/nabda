@@ -10,6 +10,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -42,9 +43,9 @@ import java.io.ByteArrayInputStream
  * fallback for the one failure a page can't render its own error screen for (the
  * top-level navigation failing before it ever loaded).
  *
- * There is no @JavascriptInterface bridge here (contrast with a more complex WebView
- * shell that needs one): the page never needs to call into native code, so the only
- * native→web communication is a one-way `evaluateJavascript` read of
+ * The page calls into native code for one thing only: SystemBarsBridge tells the app
+ * whether light mode is on, so the system bar icons stay readable. The other way, there
+ * is a one-way `evaluateJavascript` read of
  * `window.__nabdaDebug.S` to decide what the Back button should do, and a synthetic
  * 'p' keydown reusing the page's own existing pause toggle
  * (`if (e.code === 'Escape' || e.key === 'p') S.paused ? resume() : pause();` in
@@ -163,6 +164,8 @@ class MainActivity : AppCompatActivity() {
             textZoom = 100
         }
 
+        webView.addJavascriptInterface(SystemBarsBridge(), "NabdaAndroid")
+
         webView.webViewClient =
             object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -235,6 +238,19 @@ class MainActivity : AppCompatActivity() {
             }
 
         webView.setDownloadListener { url, _, _, _, _ -> openExternalLink(Uri.parse(url)) }
+    }
+
+    // Called by applyMode() in index.html on load and on every light/dark switch.
+    private inner class SystemBarsBridge {
+        @JavascriptInterface
+        fun setLightMode(light: Boolean) {
+            runOnUiThread {
+                WindowCompat.getInsetsController(window, binding.root).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
+        }
     }
 
     // ---------- Back button ----------
