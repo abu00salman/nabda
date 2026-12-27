@@ -131,7 +131,7 @@
   .hearts span.drop{animation:drop .5s ease forwards}
   @keyframes drop{to{transform:translateY(10px) scale(.7);opacity:.25}}
 
-  .stage{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+  .stage{touch-action:none;position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
   .stage.shake{animation:shake .35s ease}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
   .ring-wrap{position:relative;width:100%;flex:1;margin:4px auto 0;max-width:360px;display:flex;align-items:center;justify-content:center}
@@ -182,10 +182,10 @@
   footer a:hover{color:var(--text);border-color:var(--muted)}
 
   /* ═══ الطبقات ═══ */
-  .overlay{position:fixed;inset:0;background:var(--scrim);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:none;align-items:flex-end;justify-content:center;padding:0;z-index:10;overflow-y:auto}
+  .overlay{position:fixed;inset:0;background:var(--scrim);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:none;align-items:flex-start;justify-content:center;padding:0;z-index:10;overflow-y:auto}
   .overlay.center-mode{align-items:center;padding:20px}
   .overlay.show{display:flex}
-  .sheet{width:100%;max-width:440px;background:linear-gradient(165deg,var(--panel-a),var(--panel-b)),var(--bg);border:1px solid var(--line);border-top-left-radius:28px;border-top-right-radius:28px;padding:22px 20px calc(22px + var(--safe-b));text-align:center;animation:rise .35s cubic-bezier(.2,.8,.2,1);margin:0 auto}
+  .sheet{width:100%;max-width:440px;background:linear-gradient(165deg,var(--panel-a),var(--panel-b)),var(--bg);border:1px solid var(--line);border-top-left-radius:28px;border-top-right-radius:28px;padding:22px 20px calc(22px + var(--safe-b));text-align:center;animation:rise .35s cubic-bezier(.2,.8,.2,1);margin:auto auto 0}
   .overlay.center-mode .sheet{border-radius:var(--radius-card);margin:auto}
   @keyframes rise{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
   .sheet h1{margin:0 0 2px;font-size:38px;font-weight:800;letter-spacing:-.5px}
@@ -252,6 +252,12 @@
   .board .nick{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .board .nick small{color:var(--muted);font-weight:400;margin-right:6px}
   .board .sc{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  /* العنوان والأزرار ثابتة دائمًا، والقائمة وحدها تتحرك */
+  #boardOverlay{overflow:hidden;align-items:flex-end}
+  #boardOverlay .sheet{display:flex;flex-direction:column;max-height:calc(100dvh - var(--safe-t) - 24px);margin:0 auto}
+  #boardOverlay .sheet>*{flex:none}
+  #boardOverlay .board{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start}
+  #boardOverlay .btn{margin-top:10px;padding:14px}
   .board-note{margin-top:12px;font-size:13px;color:var(--muted)}
   .nick-input{width:100%;margin-top:14px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel-a);color:var(--text);font:600 18px var(--font);text-align:center;outline:none}
   .nick-input:focus{border-color:var(--accent)}
@@ -462,8 +468,13 @@
 /* ═══════════════════════════════════════════════════════════════
    إعدادات النسخة وسجل التغييرات
    ═══════════════════════════════════════════════════════════════ */
-const APP_VERSION = '2.1.4';
+const APP_VERSION = '2.1.5';
 const CHANGELOG = {
+  '2.1.5': [
+    'لوحة المتصدرين تظهر من المركز الأول، والقائمة تتحرك وحدها',
+    'استجابة أدق للّمس: تُحسب لحظة لمسك للشاشة، والضغطة المتأخرة قليلًا لا تُنقص قلبًا',
+    'اللمس يعمل في منطقة اللعب كلها، لا على الدائرة فقط',
+  ],
   '2.1.4': [
     'الوضع النهاري: أرقام النتيجة والسلسلة أوضح',
   ],
@@ -514,6 +525,8 @@ const GAME_CONFIG = {
   difficultyEveryHits: 7, // ترفع الصعوبة كل ٧ إصابات صحيحة
   perfectRatio: .32,      // نسبة منطقة PERFECT من نصف عرض القوس
   goodGraceDeg: 6,        // تسامح صغير عند حواف القوس الأزرق (يُحسب «جيد»)، على كل جانب
+  lookBackMs: 45,         // العين ترى الكرة متأخرة قليلًا عن موقعها المحسوب: نحكم على أفضل موضع خلال هذه المدة
+  lateMs: 140,            // ضغطة متأخرة بعد أن تجاوزت الكرة الهدف مباشرة تُحسب «جيد» لا خسارة
   tapDebounceMs: 80,      // أقل فاصل بين لمستين؛ يمنع احتساب اللمسة الواحدة مرتين
   recoverySpeedFactor: .85, // تخفيف مؤقت للسرعة بعد خسارة قلب
   recoveryHits: 3,          // عدد الإصابات التي يستمر فيها التخفيف
@@ -685,6 +698,7 @@ function newTarget(){
   // ويعطي اللاعب وقتًا كافيًا لرؤيته قبل الوصول إليه.
   // أقل من 180° دائمًا: أي هدف أبعد يُقرأ من الفرق الدائري كأنه خلف الكرة مباشرة
   S.target = norm(S.angle + S.dir * rand(110, 170));
+  S.passedAt = -Infinity;
 }
 function applyLevel(){
   const factor = S.recoveryLeft > 0 ? GAME_CONFIG.recoverySpeedFactor : 1;
@@ -731,7 +745,7 @@ function showMilestone(n){
 
 // كل مسارات الإدخال (اللمس، الزر، المفتاح) تمرّ من هنا لمنع الاحتساب المزدوج
 let lastPressAt = -Infinity;
-function handlePress(){
+function handlePress(e){
   const now = performance.now();
   if (now - lastPressAt < GAME_CONFIG.tapDebounceMs) return;
   lastPressAt = now;
@@ -739,12 +753,18 @@ function handlePress(){
     if (S.running && !S.paused) { const d = Math.abs(diffAngle(S.angle, S.target)); if (HitDetector.classify(d, S.arc) !== 'miss') tutorialHit(); }
     return;
   }
-  onTap();
+  onTap(e);
 }
-function onTap(){
+function onTap(e){
   if (!S.running || S.paused || S.over || S.countingDown) return;
-  const d = Math.abs(diffAngle(S.angle, S.target));
-  const kind = HitDetector.classify(d, S.arc);
+  // موضع الكرة لحظة لمس الشاشة نفسها، لا لحظة وصول الحدث إلى الكود ولا آخر إطار رُسم
+  const stamp = e && e.timeStamp > 0 && Math.abs(performance.now() - e.timeStamp) < 250 ? e.timeStamp : performance.now();
+  const ahead = S.last ? clamp((stamp - S.last) / 1000, -.1, .05) * S.speed : 0;
+  const seen = GAME_CONFIG.lookBackMs / 1000 * S.speed;
+  const now = diffAngle(S.angle + S.dir * ahead, S.target) * S.dir;
+  const d = now > 0 ? Math.max(0, now - seen) : -now;
+  let kind = HitDetector.classify(d, S.arc);
+  if (kind === 'miss' && stamp - S.passedAt < GAME_CONFIG.lateMs) kind = 'good';
   if (kind === 'miss') missHit(); else resolveHit(kind);
 }
 function resolveHit(kind){
@@ -841,8 +861,12 @@ function start(){
 function pause(){ if (!S.running || S.over || S.countingDown) return; S.paused = true; ui.pauseOverlay.classList.add('show'); }
 function resume(){ S.paused = false; S.last = 0; ui.pauseOverlay.classList.remove('show'); }
 
-ui.ringTap.addEventListener('pointerdown', e => { e.preventDefault(); handlePress(); });
-ui.ringTapBtn.addEventListener('pointerdown', e => { e.preventDefault(); handlePress(); });
+// منطقة اللعب كلها تلتقط اللمس، ما عدا الأزرار الأخرى داخلها
+ui.card.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button');
+  if (b && b !== ui.ringTap && b !== ui.ringTapBtn) return;
+  e.preventDefault(); handlePress(e);
+});
 ui.pauseBtn.addEventListener('click', () => S.paused ? resume() : pause());
 ui.startBtn.addEventListener('click', start);
 ui.retryBtn.addEventListener('click', runRealStart);
@@ -883,7 +907,7 @@ window.addEventListener('keydown', e => {
     if (open.some(o => o !== ui.startOverlay && o !== ui.endOverlay && o !== ui.pauseOverlay)) return;
     if (ui.startOverlay.classList.contains('show') || ui.endOverlay.classList.contains('show')) { e.preventDefault(); return start(); }
     if (S.paused) { e.preventDefault(); return resume(); }
-    if (!anyOverlay) { e.preventDefault(); if (!e.repeat) handlePress(); }
+    if (!anyOverlay) { e.preventDefault(); if (!e.repeat) handlePress(e); }
   }
   if (e.code === 'Escape' || e.key === 'p') S.paused ? resume() : pause();
 });
@@ -896,7 +920,7 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
 /* ───────── الرسم ───────── */
 let W=0,H=0,R=0,cx=0,cy=0,lastDpr=0;
 function resize(){
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); // أعلى من ذلك يبطئ الأجهزة المتوسطة ولا يُرى
   const w = ui.ring.clientWidth, h = ui.ring.clientHeight;
   if (!w || !h) return;
   if (w === W && h === H && dpr === lastDpr) return;
@@ -958,7 +982,7 @@ function loop(ts){
     S.trail.push(prev); if (S.trail.length > 9) S.trail.shift();
     // تجاوز الكرة الهدف دون ضغط: لا خسارة قلب ولا كسر للسلسلة، ينتقل الهدف بصمت
     const past = diffAngle(S.angle, S.target) * S.dir;
-    if (past > S.arc + GAME_CONFIG.goodGraceDeg) newTarget();
+    if (past > S.arc + GAME_CONFIG.goodGraceDeg) { newTarget(); S.passedAt = ts; }
   } else S.trail = [];
   draw();
 }
